@@ -13,10 +13,16 @@ import os
 load_dotenv()
 
 # Import our routes
-from routes.auth import router as auth_router
+try:
+    from routes.auth import router as auth_router
+except ModuleNotFoundError:
+    from backend.routes.auth import router as auth_router
 
 # Import Firebase service to initialize on startup
-from services.firebase_service import initialize_firebase
+try:
+    from services.firebase_service import initialize_firebase
+except ModuleNotFoundError:
+    from backend.services.firebase_service import initialize_firebase
 
 # ── Create the FastAPI app ────────────────────────────────────
 app = FastAPI(

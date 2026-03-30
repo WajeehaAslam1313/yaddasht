@@ -1,4 +1,5 @@
 # ForgetMeNot — Registration Module (Complete Guide)
+
 ### Branch: `registerdev` | Backend: Python (FastAPI) | Frontend: Flutter
 
 ---
@@ -22,6 +23,7 @@ User opens app → Sees Register Screen → Fills Name, Email, Password
 5. Once created, click **"Continue"**
 
 ### Add Android App to Firebase:
+
 1. Click the **Android icon** on the Firebase dashboard
 2. Android package name: `com.forgetmenot.app`
 3. App nickname: `ForgetMeNot`
@@ -30,12 +32,14 @@ User opens app → Sees Register Screen → Fills Name, Email, Password
 6. Click Next → Next → Continue to Console
 
 ### Enable Email/Password Authentication:
+
 1. In Firebase Console → Left menu → **Authentication**
 2. Click **"Get Started"**
 3. Click **"Email/Password"**
 4. Toggle **Enable** → Click **Save**
 
 ### Get Firebase Admin SDK (for Python backend):
+
 1. In Firebase Console → Left menu → **Project Settings** (gear icon)
 2. Click **"Service accounts"** tab
 3. Click **"Generate new private key"**
@@ -72,6 +76,7 @@ forgetmenot/
 ## STEP 3 — Python Backend Setup
 
 ### File 1: `backend/requirements.txt`
+
 These are all the Python packages you need:
 
 ```
@@ -85,7 +90,9 @@ python-multipart==0.0.9
 ```
 
 ### How to install:
+
 Open terminal in the `backend/` folder and run:
+
 ```bash
 pip install -r requirements.txt
 ```
@@ -93,6 +100,7 @@ pip install -r requirements.txt
 ---
 
 ### File 2: `backend/.env`
+
 This file stores secret values. Never share this!
 
 ```env
@@ -106,6 +114,7 @@ SECRET_KEY=forgetmenot_secret_key_2025_alzheimer_app
 ---
 
 ### File 3: `backend/services/firebase_service.py`
+
 **What this does:** Connects Python to Firebase
 
 ```python
@@ -129,11 +138,11 @@ def initialize_firebase():
     This runs once when the server starts.
     """
     global _firebase_app
-    
+
     # If already connected, don't connect again
     if _firebase_app is not None:
         return _firebase_app
-    
+
     # Load the credentials file you downloaded from Firebase
     # Make sure firebase_credentials.json is in the backend/ folder
     credentials_path = os.path.join(
@@ -141,13 +150,13 @@ def initialize_firebase():
         "..",                        # go up one level to backend/
         "firebase_credentials.json"  # the file
     )
-    
+
     # Create the credentials object
     cred = credentials.Certificate(credentials_path)
-    
+
     # Initialize Firebase with those credentials
     _firebase_app = firebase_admin.initialize_app(cred)
-    
+
     print("✅ Firebase connected successfully!")
     return _firebase_app
 
@@ -159,7 +168,7 @@ def get_firestore_client():
     """
     # Make sure Firebase is initialized first
     initialize_firebase()
-    
+
     # Return the Firestore database client
     return firestore.client()
 
@@ -176,6 +185,7 @@ def get_auth_client():
 ---
 
 ### File 4: `backend/models/user_model.py`
+
 **What this does:** Defines what data a user has (like a form template)
 
 ```python
@@ -198,7 +208,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr      # Example: "sadia@gmail.com" (auto-validates format)
     password: str        # Example: "mypassword123"
     confirm_password: str  # Must match password
-    
+
     # This runs automatically to validate full_name
     @validator('full_name')
     def name_must_not_be_empty(cls, value):
@@ -211,7 +221,7 @@ class RegisterRequest(BaseModel):
         if len(value) < 2:
             raise ValueError('Full name must be at least 2 characters')
         return value
-    
+
     # This runs automatically to validate password
     @validator('password')
     def password_must_be_strong(cls, value):
@@ -219,7 +229,7 @@ class RegisterRequest(BaseModel):
         if len(value) < 8:
             raise ValueError('Password must be at least 8 characters')
         return value
-    
+
     # This runs automatically to check passwords match
     @validator('confirm_password')
     def passwords_must_match(cls, value, values):
@@ -253,6 +263,7 @@ class UserProfile(BaseModel):
 ---
 
 ### File 5: `backend/routes/auth.py`
+
 **What this does:** Handles the actual registration logic — the main brain!
 
 ```python
@@ -282,10 +293,10 @@ router = APIRouter(
 async def register_caregiver(request: RegisterRequest):
     """
     POST /auth/register
-    
+
     Flutter sends: { full_name, email, password, confirm_password }
     We return:     { success, message, user_id }
-    
+
     Steps:
     1. Data is automatically validated by RegisterRequest model
     2. Try to create Firebase account
@@ -293,11 +304,11 @@ async def register_caregiver(request: RegisterRequest):
     4. Save user info to Firestore
     5. Return success or error
     """
-    
+
     # ── STEP 1: Get Firebase Auth client ──────────────────────
     firebase_auth = get_auth_client()
     db = get_firestore_client()
-    
+
     # ── STEP 2: Try to create the Firebase account ────────────
     try:
         # This creates the account in Firebase Authentication
@@ -308,9 +319,9 @@ async def register_caregiver(request: RegisterRequest):
             display_name=request.full_name,
             email_verified=False  # Not verified yet — email will be sent
         )
-        
+
         print(f"✅ Firebase account created for: {request.email}")
-        
+
     except firebase_exceptions.AlreadyExistsError:
         # This error means the email is already registered
         # (Requirement FR-REG06)
@@ -318,14 +329,14 @@ async def register_caregiver(request: RegisterRequest):
             status_code=400,
             detail="This email is already registered."
         )
-    
+
     except firebase_exceptions.InvalidArgumentError as e:
         # Invalid email format or weak password
         raise HTTPException(
             status_code=400,
             detail=f"Invalid input: {str(e)}"
         )
-    
+
     except Exception as e:
         # Something unexpected went wrong
         print(f"❌ Unexpected error creating user: {str(e)}")
@@ -333,7 +344,7 @@ async def register_caregiver(request: RegisterRequest):
             status_code=500,
             detail="Something went wrong. Please try again."
         )
-    
+
     # ── STEP 3: Send verification email ───────────────────────
     try:
         # Generate a verification link for this user
@@ -341,16 +352,16 @@ async def register_caregiver(request: RegisterRequest):
         verification_link = firebase_auth.generate_email_verification_link(
             request.email
         )
-        
+
         # NOTE: In production, you would send this link via email
         # using SendGrid or Gmail API. For now, Firebase handles it
         # through the client SDK on Flutter side.
         print(f"📧 Verification link generated for: {request.email}")
-        
+
     except Exception as e:
         # If email fails, still continue — user can request resend
         print(f"⚠️ Could not generate verification link: {str(e)}")
-    
+
     # ── STEP 4: Save user profile to Firestore ────────────────
     try:
         # Create the user profile data
@@ -364,13 +375,13 @@ async def register_caregiver(request: RegisterRequest):
             "patient_ids": [],        # Will be filled when patient is added
             "active_patient_id": ""   # Will be set after patient profile setup
         }
-        
+
         # Save to Firestore: users → {user_id} → user data
         # This is like a table: users is the table, uid is the row ID
         db.collection("users").document(user_record.uid).set(user_profile)
-        
+
         print(f"✅ User profile saved to Firestore for uid: {user_record.uid}")
-        
+
     except Exception as e:
         # If Firestore save fails, delete the Firebase Auth account
         # so we don't have orphaned accounts
@@ -380,12 +391,12 @@ async def register_caregiver(request: RegisterRequest):
             print("🗑️ Cleaned up Firebase Auth account due to Firestore error")
         except:
             pass
-        
+
         raise HTTPException(
             status_code=500,
             detail="Could not save your profile. Please try again."
         )
-    
+
     # ── STEP 5: Return success response ───────────────────────
     return RegisterResponse(
         success=True,
@@ -410,6 +421,7 @@ async def health_check():
 ---
 
 ### File 6: `backend/main.py`
+
 **What this does:** The entry point — starts the whole Python server
 
 ```python
@@ -503,7 +515,9 @@ if __name__ == "__main__":
 ## STEP 4 — Flutter Frontend
 
 ### First: Create Flutter Project
+
 Open terminal and run:
+
 ```bash
 # Go to your frontend folder
 cd forgetmenot/frontend
@@ -518,31 +532,32 @@ cd forgetmenot_app
 ---
 
 ### File 7: `frontend/forgetmenot_app/pubspec.yaml`
+
 Replace the entire contents of pubspec.yaml with this:
 
 ```yaml
 name: forgetmenot_app
 description: Alzheimer's Assistive Mobile Application
-publish_to: 'none'
+publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
-  
+
   # Firebase packages
   firebase_core: ^2.24.2
   firebase_auth: ^4.16.0
-  
+
   # HTTP requests (to talk to our Python backend)
   http: ^1.2.0
-  
+
   # Store small data locally (like auth token)
   shared_preferences: ^2.2.2
-  
+
   # Icons
   cupertino_icons: ^1.0.6
 
@@ -556,6 +571,7 @@ flutter:
 ```
 
 Run this after saving pubspec.yaml:
+
 ```bash
 flutter pub get
 ```
@@ -563,7 +579,9 @@ flutter pub get
 ---
 
 ### File 8: Copy `google-services.json`
+
 Take the `google-services.json` you downloaded from Firebase and put it here:
+
 ```
 frontend/forgetmenot_app/android/app/google-services.json
 ```
@@ -571,6 +589,7 @@ frontend/forgetmenot_app/android/app/google-services.json
 ---
 
 ### File 9: Update `android/build.gradle`
+
 Open `android/build.gradle` and make sure it has:
 
 ```gradle
@@ -588,7 +607,9 @@ buildscript {
 ```
 
 ### File 10: Update `android/app/build.gradle`
+
 At the very BOTTOM of `android/app/build.gradle`, add:
+
 ```gradle
 apply plugin: 'com.google.gms.google-services'
 ```
@@ -596,6 +617,7 @@ apply plugin: 'com.google.gms.google-services'
 ---
 
 ### File 11: `lib/core/app_colors.dart`
+
 **What this does:** Defines all colors used in the app (high contrast for accessibility)
 
 ```dart
@@ -612,21 +634,21 @@ class AppColors {
   static const Color primary = Color(0xFF6B3FA0);
   static const Color primaryLight = Color(0xFF9B6FD0);
   static const Color primaryDark = Color(0xFF4A2070);
-  
+
   // Background colors
   static const Color background = Color(0xFFF8F5FF);  // Very light purple
   static const Color white = Colors.white;
-  
+
   // Text colors
   static const Color textDark = Color(0xFF1A1A2E);
   static const Color textGrey = Color(0xFF6B7280);
   static const Color textLight = Color(0xFF9CA3AF);
-  
+
   // Status colors
   static const Color success = Color(0xFF10B981);  // Green
   static const Color error = Color(0xFFEF4444);    // Red
   static const Color warning = Color(0xFFF59E0B);  // Orange
-  
+
   // Input field colors
   static const Color inputBorder = Color(0xFFD1D5DB);
   static const Color inputFocus = Color(0xFF6B3FA0);
@@ -636,6 +658,7 @@ class AppColors {
 ---
 
 ### File 12: `lib/core/app_text_styles.dart`
+
 **What this does:** Defines text sizes (large for accessibility)
 
 ```dart
@@ -656,40 +679,40 @@ class AppTextStyles {
     fontWeight: FontWeight.bold,
     color: AppColors.textDark,
   );
-  
+
   // Subtitle below heading
   static const TextStyle subtitle = TextStyle(
     fontSize: 16,
     color: AppColors.textGrey,
     height: 1.5,
   );
-  
+
   // Label above input fields
   static const TextStyle label = TextStyle(
     fontSize: 15,
     fontWeight: FontWeight.w600,
     color: AppColors.textDark,
   );
-  
+
   // Text inside input fields
   static const TextStyle input = TextStyle(
     fontSize: 16,
     color: AppColors.textDark,
   );
-  
+
   // Error messages (red text below inputs)
   static const TextStyle error = TextStyle(
     fontSize: 13,
     color: AppColors.error,
   );
-  
+
   // Button text
   static const TextStyle button = TextStyle(
     fontSize: 18,
     fontWeight: FontWeight.bold,
     color: AppColors.white,
   );
-  
+
   // Small link text (like "Already have an account?")
   static const TextStyle link = TextStyle(
     fontSize: 15,
@@ -702,6 +725,7 @@ class AppTextStyles {
 ---
 
 ### File 13: `lib/services/api_service.dart`
+
 **What this does:** Handles all communication with our Python backend
 
 ```dart
@@ -720,7 +744,7 @@ class ApiService {
   // When running on real phone, use your PC's actual IP address
   // Example real phone: static const String baseUrl = 'http://192.168.1.5:8000';
   static const String baseUrl = 'http://10.0.2.2:8000';
-  
+
   // ── Register a new caregiver ─────────────────────────────────
   static Future<Map<String, dynamic>> registerCaregiver({
     required String fullName,
@@ -728,11 +752,11 @@ class ApiService {
     required String password,
     required String confirmPassword,
   }) async {
-    
+
     try {
       // The URL we are hitting: POST http://localhost:8000/auth/register
       final url = Uri.parse('$baseUrl/auth/register');
-      
+
       // Send POST request with JSON body
       final response = await http.post(
         url,
@@ -750,16 +774,16 @@ class ApiService {
         const Duration(seconds: 15),
         onTimeout: () => throw Exception('Server timeout. Check your connection.'),
       );
-      
+
       // Parse the JSON response from Python
       final data = jsonDecode(response.body);
-      
+
       // Return the data plus the status code
       return {
         'statusCode': response.statusCode,
         ...data,  // Spread all fields from response
       };
-      
+
     } catch (e) {
       // If something went wrong (no internet, server down, etc.)
       return {
@@ -770,7 +794,7 @@ class ApiService {
       };
     }
   }
-  
+
   // ── Health check — test if server is running ─────────────────
   static Future<bool> isServerRunning() async {
     try {
@@ -788,6 +812,7 @@ class ApiService {
 ---
 
 ### File 14: `lib/modules/auth/controllers/register_controller.dart`
+
 **What this does:** Manages the state (loading, errors, success) of the register screen
 
 ```dart
@@ -806,18 +831,18 @@ class RegisterController extends ChangeNotifier {
   bool _isLoading = false;    // True when waiting for server response
   String _errorMessage = '';   // Error to show user (empty = no error)
   bool _isSuccess = false;    // True after successful registration
-  
+
   // ── Getters (so UI can read these values) ────────────────────
   bool get isLoading => _isLoading;
   String get errorMessage => _errorMessage;
   bool get isSuccess => _isSuccess;
-  
+
   // ── Validation errors for each field ────────────────────────
   String? nameError;
   String? emailError;
   String? passwordError;
   String? confirmPasswordError;
-  
+
   // ── Validate all fields before submitting ────────────────────
   bool _validateFields({
     required String name,
@@ -830,9 +855,9 @@ class RegisterController extends ChangeNotifier {
     emailError = null;
     passwordError = null;
     confirmPasswordError = null;
-    
+
     bool isValid = true;
-    
+
     // Check full name (FR-REG01, FR-REG05)
     if (name.trim().isEmpty) {
       nameError = 'Full name is required';
@@ -841,7 +866,7 @@ class RegisterController extends ChangeNotifier {
       nameError = 'Name must be at least 2 characters';
       isValid = false;
     }
-    
+
     // Check email format (FR-REG02)
     if (email.trim().isEmpty) {
       emailError = 'Email is required';
@@ -850,7 +875,7 @@ class RegisterController extends ChangeNotifier {
       emailError = 'Enter a valid email address';
       isValid = false;
     }
-    
+
     // Check password length (FR-REG03)
     if (password.isEmpty) {
       passwordError = 'Password is required';
@@ -859,7 +884,7 @@ class RegisterController extends ChangeNotifier {
       passwordError = 'Password must be at least 8 characters';
       isValid = false;
     }
-    
+
     // Check passwords match (FR-REG04)
     if (confirmPassword.isEmpty) {
       confirmPasswordError = 'Please confirm your password';
@@ -868,13 +893,13 @@ class RegisterController extends ChangeNotifier {
       confirmPasswordError = 'Passwords do not match';
       isValid = false;
     }
-    
+
     // Tell UI to rebuild (show red error messages)
     notifyListeners();
-    
+
     return isValid;
   }
-  
+
   // ── Main register function ────────────────────────────────────
   Future<void> register({
     required String name,
@@ -883,7 +908,7 @@ class RegisterController extends ChangeNotifier {
     required String confirmPassword,
     required VoidCallback onSuccess,
   }) async {
-    
+
     // STEP 1: Validate locally first (faster, no server needed)
     if (!_validateFields(
       name: name,
@@ -893,12 +918,12 @@ class RegisterController extends ChangeNotifier {
     )) {
       return;  // Stop here if validation fails
     }
-    
+
     // STEP 2: Show loading spinner
     _isLoading = true;
     _errorMessage = '';
     notifyListeners();
-    
+
     // STEP 3: Call the Python backend
     try {
       final response = await ApiService.registerCaregiver(
@@ -907,31 +932,31 @@ class RegisterController extends ChangeNotifier {
         password: password,
         confirmPassword: confirmPassword,
       );
-      
+
       // STEP 4: Handle response
       if (response['success'] == true) {
         // Registration successful!
         _isSuccess = true;
         _isLoading = false;
         notifyListeners();
-        
+
         // Call the onSuccess callback to navigate to next screen
         onSuccess();
-        
+
       } else {
         // Server returned an error (e.g., email already exists)
         _errorMessage = response['message'] ?? 'Registration failed. Try again.';
         _isLoading = false;
         notifyListeners();
       }
-      
+
     } catch (e) {
       _errorMessage = 'Something went wrong. Please try again.';
       _isLoading = false;
       notifyListeners();
     }
   }
-  
+
   // ── Reset all state (when user leaves screen) ────────────────
   void reset() {
     _isLoading = false;
@@ -949,6 +974,7 @@ class RegisterController extends ChangeNotifier {
 ---
 
 ### File 15: `lib/modules/auth/screens/register_screen.dart`
+
 **What this does:** The actual UI — what the user sees and interacts with
 
 ```dart
@@ -978,7 +1004,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   // Controls showing/hiding password text
   bool _showPassword = false;
   bool _showConfirmPassword = false;
@@ -1009,7 +1035,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const SizedBox(height: 20),
-                    
+
                     // ── App Logo / Icon ──────────────────────
                     Center(
                       child: Container(
@@ -1026,9 +1052,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
-                    
+
                     const SizedBox(height: 24),
-                    
+
                     // ── Title ────────────────────────────────
                     const Center(
                       child: Text(
@@ -1036,18 +1062,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         style: AppTextStyles.heading,
                       ),
                     ),
-                    
+
                     const SizedBox(height: 8),
-                    
+
                     const Center(
                       child: Text(
                         'Create your caregiver account',
                         style: AppTextStyles.subtitle,
                       ),
                     ),
-                    
+
                     const SizedBox(height: 32),
-                    
+
                     // ── General Error Message ─────────────────
                     // Shows only when server returns an error
                     if (controller.errorMessage.isNotEmpty)
@@ -1074,7 +1100,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ],
                         ),
                       ),
-                    
+
                     // ── Full Name Field ───────────────────────
                     _buildLabel('Full Name'),
                     _buildTextField(
@@ -1083,9 +1109,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       icon: Icons.person_outline,
                       errorText: controller.nameError,
                     ),
-                    
+
                     const SizedBox(height: 16),
-                    
+
                     // ── Email Field ───────────────────────────
                     _buildLabel('Email Address'),
                     _buildTextField(
@@ -1095,9 +1121,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       keyboardType: TextInputType.emailAddress,
                       errorText: controller.emailError,
                     ),
-                    
+
                     const SizedBox(height: 16),
-                    
+
                     // ── Password Field ────────────────────────
                     _buildLabel('Password'),
                     _buildTextField(
@@ -1111,9 +1137,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                       errorText: controller.passwordError,
                     ),
-                    
+
                     const SizedBox(height: 16),
-                    
+
                     // ── Confirm Password Field ────────────────
                     _buildLabel('Confirm Password'),
                     _buildTextField(
@@ -1128,9 +1154,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       },
                       errorText: controller.confirmPasswordError,
                     ),
-                    
+
                     const SizedBox(height: 32),
-                    
+
                     // ── Register Button ───────────────────────
                     SizedBox(
                       width: double.infinity,
@@ -1177,9 +1203,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 style: AppTextStyles.button),
                       ),
                     ),
-                    
+
                     const SizedBox(height: 20),
-                    
+
                     // ── Login Link ────────────────────────────
                     Center(
                       child: GestureDetector(
@@ -1201,7 +1227,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                       ),
                     ),
-                    
+
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -1212,7 +1238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
-  
+
   // ── Helper: Build label above input field ──────────────────
   Widget _buildLabel(String text) {
     return Padding(
@@ -1220,7 +1246,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       child: Text(text, style: AppTextStyles.label),
     );
   }
-  
+
   // ── Helper: Build input field ──────────────────────────────
   Widget _buildTextField({
     required TextEditingController controller,
@@ -1291,6 +1317,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 ---
 
 ### File 16: `lib/modules/auth/screens/verify_email_screen.dart`
+
 **What this does:** Screen shown after successful registration
 
 ```dart
@@ -1306,7 +1333,7 @@ import '../../../core/app_text_styles.dart';
 
 class VerifyEmailScreen extends StatelessWidget {
   final String email;
-  
+
   const VerifyEmailScreen({super.key, required this.email});
 
   @override
@@ -1333,27 +1360,27 @@ class VerifyEmailScreen extends StatelessWidget {
                   size: 50,
                 ),
               ),
-              
+
               const SizedBox(height: 32),
-              
+
               // ── Title ──────────────────────────────────
               const Text(
                 'Check Your Email!',
                 style: AppTextStyles.heading,
                 textAlign: TextAlign.center,
               ),
-              
+
               const SizedBox(height: 16),
-              
+
               // ── Message ────────────────────────────────
               Text(
                 'We sent a verification link to:\n$email\n\nPlease click the link in your email to activate your account.',
                 style: AppTextStyles.subtitle,
                 textAlign: TextAlign.center,
               ),
-              
+
               const SizedBox(height: 40),
-              
+
               // ── Go to Login button ─────────────────────
               SizedBox(
                 width: double.infinity,
@@ -1384,6 +1411,7 @@ class VerifyEmailScreen extends StatelessWidget {
 ---
 
 ### File 17: `lib/main.dart`
+
 **What this does:** The starting point of the Flutter app
 
 ```dart
@@ -1401,10 +1429,10 @@ import 'core/app_colors.dart';
 void main() async {
   // Must call this before using any Flutter features
   WidgetsFlutterBinding.ensureInitialized();
-  
+
   // Initialize Firebase
   await Firebase.initializeApp();
-  
+
   // Start the app
   runApp(const ForgetMeNotApp());
 }
@@ -1434,6 +1462,7 @@ class ForgetMeNotApp extends StatelessWidget {
 ## STEP 5 — Run Everything
 
 ### Start Python Backend:
+
 ```bash
 # Open terminal in backend/ folder
 cd forgetmenot/backend
@@ -1441,7 +1470,9 @@ cd forgetmenot/backend
 # Run the server
 python main.py
 ```
+
 You should see:
+
 ```
 🚀 ForgetMeNot server starting...
 ✅ Firebase connected successfully!
@@ -1452,6 +1483,7 @@ INFO:     Uvicorn running on http://0.0.0.0:8000
 Test it in browser: **http://localhost:8000/docs** (auto-generated API docs!)
 
 ### Run Flutter App:
+
 ```bash
 # Open NEW terminal in Flutter project folder
 cd forgetmenot/frontend/forgetmenot_app
@@ -1502,6 +1534,7 @@ git push -u origin registerdev
 ---
 
 ## STEP 7 — Firebase Security Rules
+
 In Firebase Console → Firestore → Rules, paste this:
 
 ```javascript
@@ -1510,7 +1543,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     // Users can only read/write their own document
     match /users/{userId} {
-      allow read, write: if request.auth != null 
+      allow read, write: if request.auth != null
                          && request.auth.uid == userId;
     }
   }
@@ -1521,14 +1554,47 @@ service cloud.firestore {
 
 ## ✅ What You Have Now
 
-| Component | Status |
-|-----------|--------|
-| Python FastAPI server | ✅ |
-| Firebase Authentication | ✅ |
-| Firestore user storage | ✅ |
-| Flutter Register UI | ✅ |
-| Field validation (all FR-REG requirements) | ✅ |
-| Verify email screen | ✅ |
-| GitHub branch (registerdev) | ✅ |
+| Component                                  | Status |
+| ------------------------------------------ | ------ |
+| Python FastAPI server                      | ✅     |
+| Firebase Authentication                    | ✅     |
+| Firestore user storage                     | ✅     |
+| Flutter Register UI                        | ✅     |
+| Field validation (all FR-REG requirements) | ✅     |
+| Verify email screen                        | ✅     |
+| GitHub branch (registerdev)                | ✅     |
 
 **Next module:** Login screen (`logindev` branch) — just ask! 🚀
+
+Fix — Enable Firestore (2 minutes)
+Step 1: Click this link directly:
+https://console.firebase.google.com/project/yaddasht-aa4bc/firestore
+Step 2: Click "Create Database"
+Step 3: Select "Start in test mode" → Click Next
+Step 4: Select location — choose asia-south1 (closest to Pakistan) → Click "Enable"
+Step 5: Wait 1-2 minutes for it to activate
+
+Then fix Firestore Security Rules
+Once Firestore opens, click the "Rules" tab and replace everything with:
+javascriptrules_version = '2';
+service cloud.firestore {
+match /databases/{database}/documents {
+match /users/{userId} {
+allow read, write: if true; // open for development
+}
+}
+}
+
+```
+
+Click **"Publish"**
+
+---
+
+## Then try again
+
+Your backend is already running so just go to Flutter and try registering again. You should see in your backend terminal:
+```
+
+✅ Firebase account created for: faris@gmail.com
+✅ User profile saved to Firestore

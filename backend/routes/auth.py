@@ -10,8 +10,15 @@ from firebase_admin import auth, exceptions as firebase_exceptions
 from datetime import datetime, timezone
 
 # Import our models and services
-from models.user_model import RegisterRequest, RegisterResponse, UserProfile
-from services.firebase_service import get_firestore_client, get_auth_client
+try:
+    from models.user_model import RegisterRequest, RegisterResponse, UserProfile
+except ModuleNotFoundError:
+    from backend.models.user_model import RegisterRequest, RegisterResponse, UserProfile
+
+try:
+    from services.firebase_service import get_firestore_client, get_auth_client
+except ModuleNotFoundError:
+    from backend.services.firebase_service import get_firestore_client, get_auth_client
 
 # Create a router — this groups all auth-related routes together
 router = APIRouter(

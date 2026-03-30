@@ -25,10 +25,11 @@ def initialize_firebase():
     
     # Load the credentials file you downloaded from Firebase
     # Make sure firebase_credentials.json is in the backend/ folder
+    # NEW — correct path
     credentials_path = os.path.join(
-        os.path.dirname(__file__),  # current folder
-        "..",                        # go up one level to backend/
-        "firebase_credentials.json"  # the file
+        os.path.dirname(__file__),  # services/ folder
+        "..",                        # goes up to backend/
+        "firebase_credentials.json"  # file is in backend/ ✅
     )
     
     # Create the credentials object
