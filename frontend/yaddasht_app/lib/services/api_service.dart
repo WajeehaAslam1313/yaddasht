@@ -2,11 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 class ApiService {
-  // For Android emulator use 10.0.2.2
-  // For real phone, replace with your PC's IP like: http://192.168.1.5:8000
-  // For Windows desktop, use localhost
   static const String baseUrl = 'http://127.0.0.1:8000';
 
+  // ── REGISTER ───────────────────────────────────────────────
   static Future<Map<String, dynamic>> registerCaregiver({
     required String fullName,
     required String email,
@@ -14,11 +12,9 @@ class ApiService {
     required String confirmPassword,
   }) async {
     try {
-      final url = Uri.parse('$baseUrl/auth/register');
-
       final response = await http
           .post(
-            url,
+            Uri.parse('$baseUrl/auth/register'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'full_name': fullName,
@@ -27,23 +23,72 @@ class ApiService {
               'confirm_password': confirmPassword,
             }),
           )
-          .timeout(
-            const Duration(seconds: 15),
-            onTimeout: () =>
-                throw Exception('Server timeout. Is the backend running?'),
-          );
+          .timeout(const Duration(seconds: 15));
 
       final data = jsonDecode(response.body);
-      return {
-        'statusCode': response.statusCode,
-        ...data,
-      };
+      return {'statusCode': response.statusCode, ...data};
     } catch (e) {
       return {
         'statusCode': 0,
         'success': false,
         'message': 'Cannot connect to server. Make sure Python backend is running.',
         'user_id': '',
+      };
+    }
+  }
+
+  // ── LOGIN ───────────────────────────────────────────────────
+  static Future<Map<String, dynamic>> loginCaregiver({
+    required String email,
+    required String password,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/login'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'email': email,
+              'password': password,
+            }),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      return {'statusCode': response.statusCode, ...data};
+    } catch (e) {
+      return {
+        'statusCode': 0,
+        'success': false,
+        'message': 'Cannot connect to server. Make sure Python backend is running.',
+        'token': '',
+        'user_id': '',
+        'has_patient_profile': false,
+        'full_name': '',
+      };
+    }
+  }
+
+  // ── FORGOT PASSWORD ─────────────────────────────────────────
+  static Future<Map<String, dynamic>> forgotPassword({
+    required String email,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/auth/forgot-password'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'email': email}),
+          )
+          .timeout(const Duration(seconds: 15));
+
+      final data = jsonDecode(response.body);
+      return {'statusCode': response.statusCode, ...data};
+    } catch (e) {
+      return {
+        'statusCode': 0,
+        'success': false,
+        'message': 'Cannot connect to server.',
       };
     }
   }

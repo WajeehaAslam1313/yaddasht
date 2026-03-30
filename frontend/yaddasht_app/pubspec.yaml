@@ -6,24 +6,36 @@ version: 1.0.0+1
 environment:
   sdk: ">=3.0.0 <4.0.0"
 
+# dependencies:
+#   flutter:
+#     sdk: flutter
+
+#   # Firebase — using older stable versions that work properly
+#   firebase_core: ^4.6.0
+#   firebase_auth: ^6.3.0
+#   cloud_firestore: ^6.2.0
+
+#   # HTTP — to talk to Python backend
+#   http: ^1.2.0
+
+#   # Store small data locally
+#   shared_preferences: ^2.2.2
+
+#   # State management
+#   provider: ^6.1.1
+
+#   cupertino_icons: ^1.0.6
 dependencies:
   flutter:
     sdk: flutter
 
-  # Firebase — using older stable versions that work properly
-  firebase_core: ^4.6.0
-  firebase_auth: ^6.3.0
-  cloud_firestore: ^6.2.0
+  firebase_core: ^3.13.1
+  firebase_auth: ^5.5.2
+  cloud_firestore: ^5.6.6
 
-  # HTTP — to talk to Python backend
   http: ^1.2.0
-
-  # Store small data locally
   shared_preferences: ^2.2.2
-
-  # State management
   provider: ^6.1.1
-
   cupertino_icons: ^1.0.6
 
 dev_dependencies:

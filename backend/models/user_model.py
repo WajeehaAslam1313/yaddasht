@@ -1,69 +1,90 @@
 # ============================================================
 # user_model.py
-# This defines what information a user must provide
-# when registering. Think of it as a "form" definition.
+# Data models for Register, Login, Forgot Password
 # ============================================================
 
 from pydantic import BaseModel, EmailStr, validator
-from datetime import datetime
 
 
+# ── REGISTER ─────────────────────────────────────────────────
 class RegisterRequest(BaseModel):
-    """
-    This is what Flutter sends to us when someone registers.
-    All 4 fields are required.
-    """
-    full_name: str       # Example: "Sadia Shakoor"
-    email: EmailStr      # Example: "sadia@gmail.com" (auto-validates format)
-    password: str        # Example: "mypassword123"
-    confirm_password: str  # Must match password
-    
-    # This runs automatically to validate full_name
+    full_name: str
+    email: EmailStr
+    password: str
+    confirm_password: str
+
     @validator('full_name')
-    def name_must_not_be_empty(cls, value):
-        # Remove extra spaces
-        value = value.strip()
-        # Name must not be empty
-        if not value:
-            raise ValueError('Full name cannot be empty')
-        # Name must be at least 2 characters
-        if len(value) < 2:
+    def name_not_empty(cls, v):
+        v = v.strip()
+        if not v or len(v) < 2:
             raise ValueError('Full name must be at least 2 characters')
-        return value
-    
-    # This runs automatically to validate password
+        return v
+
     @validator('password')
-    def password_must_be_strong(cls, value):
-        # Password must be at least 8 characters (requirement FR-REG03)
-        if len(value) < 8:
+    def password_strong(cls, v):
+        if len(v) < 8:
             raise ValueError('Password must be at least 8 characters')
-        return value
-    
-    # This runs automatically to check passwords match
+        return v
+
     @validator('confirm_password')
-    def passwords_must_match(cls, value, values):
-        # values['password'] is the password field we already validated
-        if 'password' in values and value != values['password']:
+    def passwords_match(cls, v, values):
+        if 'password' in values and v != values['password']:
             raise ValueError('Passwords do not match')
-        return value
+        return v
 
 
 class RegisterResponse(BaseModel):
-    """
-    This is what we send BACK to Flutter after registration.
-    """
-    success: bool         # True or False
-    message: str          # Human-readable message
-    user_id: str = ""     # Firebase user ID (empty if failed)
+    success: bool
+    message: str
+    user_id: str = ""
 
 
+# ── LOGIN ─────────────────────────────────────────────────────
+class LoginRequest(BaseModel):
+    """What Flutter sends when logging in"""
+    email: EmailStr
+    password: str
+
+    @validator('email')
+    def email_not_empty(cls, v):
+        if not v.strip():
+            raise ValueError('Email is required')
+        return v
+
+    @validator('password')
+    def password_not_empty(cls, v):
+        if not v:
+            raise ValueError('Password is required')
+        return v
+
+
+class LoginResponse(BaseModel):
+    """What we send back after login attempt"""
+    success: bool
+    message: str
+    user_id: str = ""
+    token: str = ""               # Firebase ID token
+    has_patient_profile: bool = False  # True if patient already set up
+    full_name: str = ""
+
+
+# ── FORGOT PASSWORD ───────────────────────────────────────────
+class ForgotPasswordRequest(BaseModel):
+    """What Flutter sends for password reset"""
+    email: EmailStr
+
+
+class ForgotPasswordResponse(BaseModel):
+    """What we send back after reset email request"""
+    success: bool
+    message: str
+
+
+# ── USER PROFILE (stored in Firestore) ───────────────────────
 class UserProfile(BaseModel):
-    """
-    This is the user data we store in Firestore database.
-    """
-    uid: str              # Firebase user ID
-    full_name: str        # Caregiver's name
-    email: str            # Caregiver's email
-    role: str = "caregiver"  # Always "caregiver" for now
-    created_at: str       # When they registered
-    is_email_verified: bool = False  # Email not verified yet
+    uid: str
+    full_name: str
+    email: str
+    role: str = "caregiver"
+    created_at: str
+    is_email_verified: bool = False
