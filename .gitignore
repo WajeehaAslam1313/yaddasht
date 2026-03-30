@@ -1,2 +1,2 @@
 .env
-firebase_credentials.json
+backend/firebase_credentials.json
