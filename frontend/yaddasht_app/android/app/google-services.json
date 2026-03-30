@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "883923025748",
+    "project_id": "yaddasht-aa4bc",
+    "storage_bucket": "yaddasht-aa4bc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:883923025748:android:a7c16aab3be5954fac12c1",
+        "android_client_info": {
+          "package_name": "com.yaddasht.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4zFr0OtDydAXfYtJAEzQyz-yhoqM-7Yk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
